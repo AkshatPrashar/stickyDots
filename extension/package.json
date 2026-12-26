@@ -1,0 +1,12 @@
+{
+  "name": "stickydot-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --mode content && vite build --mode background"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
