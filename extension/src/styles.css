@@ -197,6 +197,11 @@ button {
   opacity: 1;
 }
 
+.sd-save-indicator.is-warning {
+  color: #9A4E24;
+  font-weight: 500;
+}
+
 .sd-header-btn {
   width: 28px;
   height: 28px;

@@ -27,6 +27,7 @@ function initStickyDot() {
 
   let currentNormalizedUrl = normalizeUrl(window.location.href);
   let loadToken = 0;
+  let siteEnabled = true;
   let pendingSelection = null; // { range, selectedText, prefix, suffix }
   let activeNote = null; // { clientId, range, ui }
   let rafId = null;
@@ -355,6 +356,13 @@ function initStickyDot() {
           }
           closeActiveNote();
         }
+
+        return {
+          note: response.note,
+          offline: Boolean(response.offline),
+          authExpired: Boolean(response.authExpired),
+          syncError: response.note?.syncError || null,
+        };
       },
       async onDelete() {
         if (!savedNotes.has(clientId)) {
@@ -454,6 +462,14 @@ function initStickyDot() {
     unfoundClientIds.clear();
 
     try {
+      const siteState = await sendToBackground({
+        type: 'GET_SITE_ENABLED',
+        url: window.location.href,
+      });
+      if (token !== loadToken) return;
+      siteEnabled = siteState?.enabled !== false;
+      if (!siteEnabled) return;
+
       const response = await sendToBackground({
         type: 'GET_NOTES',
         url: currentNormalizedUrl,
@@ -482,12 +498,13 @@ function initStickyDot() {
   }
 
   function scheduleRestore() {
+    if (!siteEnabled) return;
     if (observerTimer !== null) {
       window.clearTimeout(observerTimer);
     }
     observerTimer = window.setTimeout(() => {
       observerTimer = null;
-      restoreNotes();
+      if (siteEnabled) restoreNotes();
     }, OBSERVER_DEBOUNCE_MS);
   }
 
@@ -502,7 +519,7 @@ function initStickyDot() {
 
   addBtn.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (!pendingSelection) return;
+    if (!siteEnabled || !pendingSelection) return;
 
     openNoteCard({
       note: {
@@ -519,6 +536,10 @@ function initStickyDot() {
   });
 
   function checkSelection() {
+    if (!siteEnabled) {
+      hideAddButton();
+      return;
+    }
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
       hideAddButton();
@@ -571,6 +592,7 @@ function initStickyDot() {
 
   if (document.body) {
     const observer = new MutationObserver((mutations) => {
+      if (!siteEnabled) return;
       let sawExternalChange = false;
       for (const mutation of mutations) {
         if (!isMutationFromExtension(mutation)) {
@@ -603,6 +625,7 @@ function initStickyDot() {
       checkUrlChange();
       sendResponse({
         ok: true,
+        siteEnabled,
         url: currentNormalizedUrl,
         totalCount: savedNotes.size,
         foundCount: renderedNotes.size,
@@ -615,6 +638,27 @@ function initStickyDot() {
       removeLocalNote(message.clientId);
       if (activeNote && activeNote.clientId === message.clientId) {
         closeActiveNote();
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    if (message.type === 'NOTES_UPDATED') {
+      loadNotesForCurrentPage();
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    if (message.type === 'SITE_ENABLED_CHANGED') {
+      siteEnabled = Boolean(message.enabled);
+      if (!siteEnabled) {
+        closeActiveNote();
+        hideAddButton();
+        clearRenderedDots();
+        savedNotes.clear();
+        unfoundClientIds.clear();
+      } else {
+        loadNotesForCurrentPage();
       }
       sendResponse({ ok: true });
       return false;

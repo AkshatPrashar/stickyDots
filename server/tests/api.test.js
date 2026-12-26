@@ -401,9 +401,45 @@ describe('StickyDot backend API', () => {
       .set('Origin', TEST_CLIENT_URL);
     assert.equal(allowedCors.headers['access-control-allow-origin'], TEST_CLIENT_URL);
 
+    const extCors = await request(limitedApp)
+      .get('/api/health')
+      .set('Origin', 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
+    assert.equal(
+      extCors.headers['access-control-allow-origin'],
+      'chrome-extension://abcdefghijklmnopabcdefghijklmnop'
+    );
+
     const blockedCors = await request(limitedApp)
       .get('/api/health')
       .set('Origin', 'https://evil-site.example');
     assert.equal(blockedCors.status, 403);
+  });
+
+  it('keeps the newer server edit when an older offline edit arrives', async () => {
+    const { token } = await registerUser('Sara', 'sara@example.com');
+    const created = await request(app)
+      .post('/api/notes')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        clientId: 'conflict-1',
+        url: 'https://example.com/conflict',
+        content: makeDoc('Latest server edit'),
+      });
+    const noteId = created.body.note.id;
+    const serverUpdatedAt = new Date(created.body.note.updatedAt);
+    const olderClientTime = new Date(serverUpdatedAt.getTime() - 60_000).toISOString();
+
+    const stalePut = await request(app)
+      .put(`/api/notes/${noteId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        content: makeDoc('Stale offline edit'),
+        updatedAt: olderClientTime,
+      });
+
+    assert.equal(stalePut.status, 200);
+    assert.equal(stalePut.body.conflict, true);
+    assert.equal(stalePut.body.kept, 'server');
+    assert.equal(stalePut.body.note.plainText, 'Latest server edit');
   });
 });

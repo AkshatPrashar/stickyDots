@@ -795,19 +795,32 @@ export function createNoteCard({
     renderDrawingToSvg(drawSvg, drawing, width, height);
   }
 
-  function showSavedFade() {
+  function showStatus(text, { fadeOut = false, isWarning = false } = {}) {
     if (destroyed) return;
     if (savedFadeTimer !== null) {
       window.clearTimeout(savedFadeTimer);
-    }
-    saveIndicator.textContent = 'Saved';
-    saveIndicator.classList.add('is-visible');
-    savedFadeTimer = window.setTimeout(() => {
       savedFadeTimer = null;
-      if (!destroyed) {
-        saveIndicator.classList.remove('is-visible');
-      }
-    }, SAVED_FADE_DELAY_MS);
+    }
+    saveIndicator.textContent = text;
+    saveIndicator.classList.toggle('is-warning', isWarning);
+    saveIndicator.classList.add('is-visible');
+    if (fadeOut) {
+      savedFadeTimer = window.setTimeout(() => {
+        savedFadeTimer = null;
+        if (!destroyed) {
+          saveIndicator.classList.remove('is-visible');
+        }
+      }, SAVED_FADE_DELAY_MS);
+    }
+  }
+
+  function applyInitialSyncBadge() {
+    if (note.syncStatus === 'error' && note.syncError) {
+      errorEl.textContent = note.syncError;
+      showStatus('Not synced', { fadeOut: false, isWarning: true });
+    } else if (note.syncStatus === 'pending' && note.ownerUserId) {
+      showStatus('Not synced', { fadeOut: false, isWarning: true });
+    }
   }
 
   function buildPayload() {
@@ -840,9 +853,18 @@ export function createNoteCard({
     errorEl.textContent = '';
 
     try {
-      await onSave(payload, { closeAfter: false });
+      const saved = await onSave(payload, { closeAfter: false });
       isPersisted = true;
-      showSavedFade();
+      if (saved?.syncError) {
+        errorEl.textContent = saved.syncError;
+        showStatus('Not synced', { fadeOut: false, isWarning: true });
+      } else if (saved?.authExpired) {
+        showStatus('Log in to sync', { fadeOut: false, isWarning: true });
+      } else if (saved?.offline || (saved?.note?.syncStatus === 'pending' && saved?.note?.ownerUserId)) {
+        showStatus('Not synced', { fadeOut: false, isWarning: true });
+      } else {
+        showStatus('Saved', { fadeOut: true, isWarning: false });
+      }
       return true;
     } catch (err) {
       isDirty = true;
@@ -1224,6 +1246,7 @@ export function createNoteCard({
   applyOpenOrigin(initialPos);
   updateWriteToolbarState();
   updateDrawControls();
+  applyInitialSyncBadge();
   syncDrawingStageSize();
 
   window.requestAnimationFrame(() => {

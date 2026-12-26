@@ -23,6 +23,8 @@ export function createApp({
       origin(origin, callback) {
         // Allow requests with no Origin header (curl, server tests, Postman).
         if (!origin) return callback(null, true);
+        // Allow Chrome extension background service worker requests.
+        if (origin.startsWith('chrome-extension://')) return callback(null, true);
         if (allowedOrigins.includes(origin)) return callback(null, true);
         return callback(new Error('Not allowed by CORS'));
       },

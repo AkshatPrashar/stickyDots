@@ -211,6 +211,23 @@ export function createNotesRouter({ requireAuth }) {
 
       const body = req.body || {};
 
+      // Last-write-wins: if the server already has a newer edit, keep the server copy.
+      const rawClientUpdatedAt = body.clientUpdatedAt || body.updatedAt;
+      if (rawClientUpdatedAt) {
+        const clientDate = new Date(rawClientUpdatedAt);
+        if (
+          !Number.isNaN(clientDate.getTime()) &&
+          note.updatedAt &&
+          note.updatedAt.getTime() > clientDate.getTime()
+        ) {
+          return res.json({
+            note: formatNote(note),
+            conflict: true,
+            kept: 'server',
+          });
+        }
+      }
+
       if (body.url !== undefined) {
         const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
         if (!rawUrl || rawUrl.length > LIMITS.maxUrlLength || !isValidHttpUrl(rawUrl)) {

@@ -4,16 +4,24 @@
 
 body {
   margin: 0;
-  width: 320px;
+  width: 332px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
   color: #2B2A27;
   background: #FAF8F3;
 }
 
+button,
+input {
+  font-family: inherit;
+}
+
 .popup {
-  padding: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .popup-header {
@@ -21,7 +29,6 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 14px;
 }
 
 .popup-brand {
@@ -50,18 +57,266 @@ body {
   color: #6B665C;
 }
 
+.card {
+  border-radius: 10px;
+  background: #FFFFFF;
+  padding: 11px 12px;
+  box-shadow: 0 1px 4px rgba(43, 42, 39, 0.06), 0 4px 12px rgba(43, 42, 39, 0.04);
+}
+
+/* Per-site toggle */
+.site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.site-label {
+  font-size: 12px;
+  color: #2B2A27;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switch-btn {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #D6D2C9;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.switch-btn[aria-checked="true"] {
+  background: #6E9F58;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(43, 42, 39, 0.22);
+  transition: transform 140ms ease;
+}
+
+.switch-btn[aria-checked="true"] .switch-thumb {
+  transform: translateX(16px);
+}
+
+.switch-btn:focus-visible {
+  outline: 2px solid #4A8FC7;
+  outline-offset: 2px;
+}
+
+/* Auth tabs and form */
+.tab-row {
+  display: inline-flex;
+  background: #F2EFE9;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.tab-btn {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #6B665C;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tab-btn.is-active {
+  background: #FFFFFF;
+  color: #2B2A27;
+  box-shadow: 0 1px 2px rgba(43, 42, 39, 0.08);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.text-input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(43, 42, 39, 0.14);
+  border-radius: 7px;
+  background: #FAF8F3;
+  color: #2B2A27;
+  font-size: 13px;
+}
+
+.text-input:focus {
+  outline: 2px solid #4A8FC7;
+  outline-offset: 0;
+  border-color: transparent;
+  background: #FFFFFF;
+}
+
+.btn {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible,
+.tab-btn:focus-visible {
+  outline: 2px solid #4A8FC7;
+  outline-offset: 1px;
+}
+
+.btn-primary {
+  background: #2B2A27;
+  color: #FFFFFF;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #3F3D38;
+}
+
+.btn-quiet {
+  background: #F2EFE9;
+  color: #2B2A27;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: #E8E4DB;
+}
+
+.btn-danger {
+  background: #B44237;
+  color: #FFFFFF;
+}
+
+.notice {
+  margin: 0 0 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.notice-warn {
+  background: #FFF3B8;
+  color: #6B5310;
+}
+
+.notice-error {
+  margin: 4px 0 0;
+  background: #FDECEA;
+  color: #8E2C24;
+}
+
+/* Logged-in account card */
+.account-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.account-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2B2A27;
+}
+
+.account-email {
+  margin: 0;
+  font-size: 11px;
+  color: #6B665C;
+  word-break: break-all;
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(43, 42, 39, 0.08);
+}
+
+.sync-status {
+  font-size: 12px;
+  color: #5A564C;
+}
+
+.sync-status.is-warn {
+  color: #9A4E24;
+  font-weight: 500;
+}
+
+.action-row {
+  display: flex;
+  gap: 6px;
+}
+
+.confirm-box {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #FDECEA;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.confirm-box p {
+  margin: 0;
+  font-size: 12px;
+  color: #8E2C24;
+}
+
+.upload-card {
+  background: #FFF3B8;
+}
+
+.upload-text {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #2B2A27;
+}
+
+/* Notes & messages */
 .popup-message {
   margin: 0;
-  padding: 12px 14px;
+  padding: 11px 12px;
   border-radius: 10px;
   background: #FFFFFF;
   color: #5A564C;
-  font-size: 13px;
+  font-size: 12px;
   box-shadow: 0 1px 4px rgba(43, 42, 39, 0.06);
 }
 
 .section-label {
-  margin: 0 0 10px;
+  margin: 2px 0 8px;
   font-size: 12px;
   font-weight: 500;
   color: #6B665C;
@@ -70,16 +325,14 @@ body {
 .note-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .note-item {
   border-radius: 10px;
   background: #FFF3B8;
-  padding: 12px;
-  box-shadow:
-    0 1px 3px rgba(43, 42, 39, 0.07),
-    0 4px 12px rgba(43, 42, 39, 0.08);
+  padding: 10px 12px;
+  box-shadow: 0 1px 3px rgba(43, 42, 39, 0.07), 0 4px 12px rgba(43, 42, 39, 0.06);
 }
 
 .note-item-top {
@@ -87,19 +340,31 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+}
+
+.badge-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 500;
   color: #5A564C;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.badge-warn {
+  color: #9A4E24;
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .badge-dot {
@@ -121,7 +386,6 @@ body {
   background: transparent;
   color: rgba(43, 42, 39, 0.62);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .delete-btn:hover {
@@ -129,13 +393,8 @@ body {
   color: #B44237;
 }
 
-.delete-btn:focus-visible {
-  outline: 2px solid #4A8FC7;
-  outline-offset: 1px;
-}
-
 .note-quote {
-  margin: 0 0 6px;
+  margin: 0 0 5px;
   font-size: 12px;
   color: rgba(43, 42, 39, 0.62);
   font-style: italic;
@@ -144,9 +403,15 @@ body {
 
 .note-text {
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.45;
   color: #2B2A27;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.note-sync-error {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #8E2C24;
 }

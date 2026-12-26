@@ -5,7 +5,11 @@
   "description": "Attach sticky notes with small coloured dots to selected text on any webpage.",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://localhost:5000/*"
   ],
   "action": {
     "default_popup": "popup.html",
