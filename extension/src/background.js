@@ -1,4 +1,6 @@
 import { normalizeUrl } from './url.js';
+import { normalizeDrawing } from './drawing.js';
+import { extractPlainTextFromDoc } from './docUtils.js';
 
 const NOTES_KEY = 'stickydot_notes';
 
@@ -66,22 +68,44 @@ async function handleMessage(message) {
     const existingIndex = notes.findIndex(
       (item) => item.clientId === incoming.clientId
     );
+    const existing = existingIndex >= 0 ? notes[existingIndex] : null;
 
     const now = new Date().toISOString();
+    const content =
+      incoming.content && typeof incoming.content === 'object'
+        ? incoming.content
+        : existing?.content || null;
+    const plainText = content
+      ? extractPlainTextFromDoc(content)
+      : incoming.plainText ?? incoming.text ?? existing?.plainText ?? existing?.text ?? '';
+    const drawing = normalizeDrawing(
+      incoming.drawing !== undefined ? incoming.drawing : existing?.drawing
+    );
+
     const savedNote = {
+      ...(existing || {}),
       ...incoming,
-      url: normalizeUrl(incoming.url),
-      pageTitle: incoming.pageTitle || '',
-      prefix: incoming.prefix || '',
-      suffix: incoming.suffix || '',
+      url: normalizeUrl(incoming.url || existing?.url || ''),
+      pageTitle: incoming.pageTitle ?? existing?.pageTitle ?? '',
+      selectedText: incoming.selectedText ?? existing?.selectedText ?? '',
+      prefix: incoming.prefix ?? existing?.prefix ?? '',
+      suffix: incoming.suffix ?? existing?.suffix ?? '',
+      content,
+      plainText,
+      text: plainText,
+      drawing,
+      backgroundColor:
+        incoming.backgroundColor || existing?.backgroundColor || '#fef9c3',
+      color: incoming.color || existing?.color || '#eab308',
+      position: incoming.position !== undefined ? incoming.position : existing?.position || null,
+      size: incoming.size || existing?.size || null,
+      createdAt: existing?.createdAt || incoming.createdAt || now,
       updatedAt: now,
     };
 
     if (existingIndex >= 0) {
-      savedNote.createdAt = notes[existingIndex].createdAt || now;
       notes[existingIndex] = savedNote;
     } else {
-      savedNote.createdAt = savedNote.createdAt || now;
       notes.push(savedNote);
     }
 

@@ -1,5 +1,7 @@
 import popupStyles from './popup.css?inline';
 import { normalizeUrl } from './url.js';
+import { extractPlainTextFromDoc } from './docUtils.js';
+import { hasDrawingStrokes } from './drawing.js';
 
 const styleEl = document.createElement('style');
 styleEl.textContent = popupStyles;
@@ -119,7 +121,12 @@ function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
 
     const text = document.createElement('p');
     text.className = 'note-text';
-    text.textContent = note.text || '';
+    const preview =
+      note.plainText ||
+      extractPlainTextFromDoc(note.content) ||
+      note.text ||
+      (hasDrawingStrokes(note.drawing) ? '[Drawing note]' : '');
+    text.textContent = preview;
 
     item.appendChild(top);
     item.appendChild(quote);

@@ -46,7 +46,7 @@
   padding: 0;
   border: 2px solid #ffffff;
   border-radius: 50%;
-  background: #f59e0b;
+  background: #eab308;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transition: transform 0.12s ease;
@@ -59,23 +59,32 @@
 .sd-note {
   position: fixed;
   pointer-events: auto;
-  width: 260px;
   background: #fef9c3;
   border: 1px solid #eab308;
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-width: 260px;
+  min-height: 220px;
 }
 
 .sd-note-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
   background: #fef08a;
   border-bottom: 1px solid #eab308;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.sd-note-header:active {
+  cursor: grabbing;
 }
 
 .sd-note-title {
@@ -83,6 +92,44 @@
   font-weight: 700;
   color: #713f12;
   letter-spacing: 0.02em;
+}
+
+.sd-mode-switch {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.sd-mode-btn {
+  border: none;
+  background: transparent;
+  color: #374151;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sd-mode-btn.is-active {
+  background: #1f2937;
+  color: #ffffff;
+}
+
+.sd-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sd-save-indicator {
+  font-size: 10px;
+  color: #4b5563;
+  min-width: 36px;
+  text-align: right;
 }
 
 .sd-close-btn {
@@ -97,28 +144,270 @@
 }
 
 .sd-close-btn:hover {
-  background: rgba(113, 63, 18, 0.12);
+  background: rgba(0, 0, 0, 0.1);
 }
 
-.sd-textarea {
-  width: 100%;
-  min-height: 110px;
-  padding: 10px;
-  border: none;
-  outline: none;
-  resize: vertical;
-  background: #fef9c3;
+/* Toolbars */
+.sd-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.55);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.sd-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sd-tool-btn {
+  padding: 2px 6px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
   color: #1f2937;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.sd-tool-btn:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.sd-tool-btn.is-active {
+  background: #1f2937;
+  color: #ffffff;
+  border-color: #1f2937;
+}
+
+.sd-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sd-tool-btn-danger {
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.sd-select {
+  height: 21px;
+  padding: 0 4px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sd-color-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  color: #374151;
+  cursor: pointer;
+}
+
+.sd-color-input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sd-draw-color-picker {
+  width: 19px;
+  height: 19px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.sd-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sd-swatch {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+.sd-swatch.is-active {
+  outline: 2px solid #1f2937;
+  outline-offset: 1px;
+}
+
+.sd-thickness-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.sd-thickness-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+
+.sd-thickness-btn.is-active {
+  background: #1f2937;
+  border-color: #1f2937;
+}
+
+.sd-thickness-dot {
+  border-radius: 50%;
+  background: #1f2937;
+}
+
+.sd-thickness-btn.is-active .sd-thickness-dot {
+  background: #ffffff;
+}
+
+.sd-clear-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  font-size: 11px;
+  color: #7f1d1d;
+}
+
+/* Shared scrollable editor + drawing stage */
+.sd-note-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  position: relative;
+  min-height: 90px;
+}
+
+.sd-canvas-stage {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.sd-editor-host {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+  padding: 10px 12px;
+  color: #1f2937;
+  font-size: 14px;
   line-height: 1.45;
 }
 
+.sd-editor-host.is-draw-mode {
+  pointer-events: none;
+  user-select: none;
+}
+
+.sd-editor-host .ProseMirror {
+  outline: none;
+  min-height: 80px;
+  word-break: break-word;
+}
+
+.sd-editor-host .ProseMirror p {
+  margin: 0 0 6px;
+}
+
+.sd-editor-host .ProseMirror p:last-child {
+  margin-bottom: 0;
+}
+
+.sd-editor-host .ProseMirror ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.sd-editor-host .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.sd-editor-host .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.sd-editor-host .ProseMirror ul[data-type="taskList"] li > label {
+  margin-top: 2px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.sd-editor-host .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+
+.sd-editor-host .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+/* Vector SVG stays visible above text in both modes, ignores clicks in Write mode. */
+.sd-draw-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Event capture overlay shown only in Draw mode. */
+.sd-draw-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  touch-action: none;
+  user-select: none;
+}
+
 .sd-status {
-  padding: 0 10px 6px;
+  padding: 0 10px 4px;
   font-size: 11px;
   color: #b91c1c;
-  min-height: 0;
 }
 
 .sd-status:empty {
@@ -130,13 +419,13 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 8px 10px;
-  border-top: 1px solid rgba(234, 179, 8, 0.5);
-  background: #fef9c3;
+  padding: 6px 22px 6px 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.14);
+  background: rgba(255, 255, 255, 0.35);
 }
 
 .sd-btn {
-  padding: 5px 10px;
+  padding: 4px 10px;
   border-radius: 5px;
   font-family: inherit;
   font-size: 12px;
@@ -146,12 +435,12 @@
 }
 
 .sd-btn-save {
-  background: #ca8a04;
+  background: #1f2937;
   color: #ffffff;
 }
 
-.sd-btn-save:hover {
-  background: #a16207;
+.sd-btn-save:hover:not(:disabled) {
+  background: #111827;
 }
 
 .sd-btn-delete {
@@ -161,6 +450,43 @@
   margin-right: auto;
 }
 
-.sd-btn-delete:hover {
+.sd-btn-delete:hover:not(:disabled) {
   background: #fee2e2;
+}
+
+.sd-btn-danger-solid {
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+.sd-btn-ghost {
+  background: #ffffff;
+  color: #374151;
+  border-color: #d1d5db;
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+/* Corner resize handle */
+.sd-resize-handle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    rgba(0, 0, 0, 0.32) 45%,
+    rgba(0, 0, 0, 0.32) 55%,
+    transparent 55%,
+    transparent 72%,
+    rgba(0, 0, 0, 0.32) 72%,
+    rgba(0, 0, 0, 0.32) 82%,
+    transparent 82%
+  );
 }
