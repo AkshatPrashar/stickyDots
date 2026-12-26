@@ -1,3 +1,5 @@
+import { normalizeUrl } from './url.js';
+
 const NOTES_KEY = 'stickydot_notes';
 
 // Lock chrome.storage.local so only trusted extension contexts (background/popup)
@@ -42,9 +44,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 async function handleMessage(message) {
   if (message.type === 'GET_NOTES') {
     const notes = await readNotes();
-    const filtered = message.url
-      ? notes.filter((note) => note.url === message.url)
-      : notes;
+    if (!message.url) {
+      return { ok: true, notes };
+    }
+
+    const targetUrl = normalizeUrl(message.url);
+    // Normalize stored URLs too so notes saved in Step 2 still match.
+    const filtered = notes.filter(
+      (note) => normalizeUrl(note.url) === targetUrl
+    );
     return { ok: true, notes: filtered };
   }
 
@@ -59,15 +67,21 @@ async function handleMessage(message) {
       (item) => item.clientId === incoming.clientId
     );
 
+    const now = new Date().toISOString();
     const savedNote = {
       ...incoming,
-      updatedAt: new Date().toISOString(),
+      url: normalizeUrl(incoming.url),
+      pageTitle: incoming.pageTitle || '',
+      prefix: incoming.prefix || '',
+      suffix: incoming.suffix || '',
+      updatedAt: now,
     };
 
     if (existingIndex >= 0) {
+      savedNote.createdAt = notes[existingIndex].createdAt || now;
       notes[existingIndex] = savedNote;
     } else {
-      savedNote.createdAt = savedNote.createdAt || savedNote.updatedAt;
+      savedNote.createdAt = savedNote.createdAt || now;
       notes.push(savedNote);
     }
 

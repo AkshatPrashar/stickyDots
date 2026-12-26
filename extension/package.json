@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --mode content && vite build --mode background"
+    "build": "vite build --mode content && vite build --mode background && vite build --mode popup",
+    "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
     "vite": "^6.0.0"

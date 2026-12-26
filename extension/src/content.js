@@ -1,4 +1,6 @@
 import styles from './styles.css?inline';
+import { normalizeUrl } from './url.js';
+import { extractSelectionContext, findRangeForNote } from './anchor.js';
 
 // Prevent double injection if the script runs more than once in a frame.
 if (!window.__stickydotLoaded) {
@@ -7,21 +9,32 @@ if (!window.__stickydotLoaded) {
 }
 
 function initStickyDot() {
+  const HOST_ID = 'stickydot-root';
   const DOT_SIZE = 14;
   const NOTE_WIDTH = 260;
   const NOTE_MIN_HEIGHT = 190;
   const DEFAULT_COLOR = '#f59e0b';
   const VIEWPORT_PADDING = 8;
+  const OBSERVER_DEBOUNCE_MS = 300;
+  const URL_CHECK_INTERVAL_MS = 500;
 
-  // Map of clientId -> { data, range, dotEl }
-  const notes = new Map();
-  let pendingSelection = null; // { range, selectedText }
-  let activeNote = null; // { clientId, range, selectedText, isNew, cardEl, textareaEl, statusEl }
+  // All notes saved for the current normalized URL (never auto-deleted).
+  const savedNotes = new Map(); // clientId -> noteData
+  // Notes currently anchored to a live DOM Range with a visible dot.
+  const renderedNotes = new Map(); // clientId -> { data, range, dotEl }
+  // Notes belonging to this URL whose text couldn't be found yet.
+  const unfoundClientIds = new Set();
+
+  let currentNormalizedUrl = normalizeUrl(window.location.href);
+  let loadToken = 0;
+  let pendingSelection = null; // { range, selectedText, prefix, suffix }
+  let activeNote = null; // { clientId, range, selectedText, prefix, suffix, isNew, cardEl, textareaEl, statusEl }
   let rafId = null;
+  let observerTimer = null;
 
   // Create a zero-size fixed host outside normal page flow so layout never shifts.
   const host = document.createElement('div');
-  host.id = 'stickydot-root';
+  host.id = HOST_ID;
   host.style.cssText =
     'position:fixed;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483647;pointer-events:none;';
 
@@ -75,6 +88,23 @@ function initStickyDot() {
     return event.composedPath().includes(host);
   }
 
+  function isNodeInExtension(node) {
+    return node === host || host.contains(node) || shadow.contains(node);
+  }
+
+  function isMutationFromExtension(mutation) {
+    if (isNodeInExtension(mutation.target)) {
+      return true;
+    }
+    if (mutation.type === 'childList') {
+      const changed = [...mutation.addedNodes, ...mutation.removedNodes];
+      if (changed.length > 0 && changed.every(isNodeInExtension)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function clamp(value, min, max) {
     return Math.min(Math.max(value, min), Math.max(min, max));
   }
@@ -82,15 +112,19 @@ function initStickyDot() {
   // Return the last visible client rect for the range so the dot sits right
   // beside the end of the selected text, including multi-line selections.
   function getAnchorRect(range) {
-    const rects = Array.from(range.getClientRects()).filter(
-      (r) => r.width > 0 && r.height > 0
-    );
-    if (rects.length > 0) {
-      return rects[rects.length - 1];
-    }
-    const fallback = range.getBoundingClientRect();
-    if (fallback.width > 0 || fallback.height > 0) {
-      return fallback;
+    try {
+      const rects = Array.from(range.getClientRects()).filter(
+        (r) => r.width > 0 && r.height > 0
+      );
+      if (rects.length > 0) {
+        return rects[rects.length - 1];
+      }
+      const fallback = range.getBoundingClientRect();
+      if (fallback.width > 0 || fallback.height > 0) {
+        return fallback;
+      }
+    } catch {
+      return null;
     }
     return null;
   }
@@ -146,11 +180,7 @@ function initStickyDot() {
       return null;
     }
 
-    const left = clamp(
-      rect.right + 4,
-      0,
-      window.innerWidth - DOT_SIZE
-    );
+    const left = clamp(rect.right + 4, 0, window.innerWidth - DOT_SIZE);
     const top = rect.top + (rect.height - DOT_SIZE) / 2;
 
     entry.dotEl.style.display = 'block';
@@ -184,7 +214,7 @@ function initStickyDot() {
   function repositionAll() {
     rafId = null;
     positionAddButton();
-    for (const entry of notes.values()) {
+    for (const entry of renderedNotes.values()) {
       positionDot(entry);
     }
     positionActiveNote();
@@ -206,6 +236,13 @@ function initStickyDot() {
     activeNote = null;
   }
 
+  function clearRenderedDots() {
+    for (const entry of renderedNotes.values()) {
+      entry.dotEl.remove();
+    }
+    renderedNotes.clear();
+  }
+
   function createDotElement(entry) {
     const dot = document.createElement('button');
     dot.type = 'button';
@@ -221,6 +258,8 @@ function initStickyDot() {
           clientId: entry.data.clientId,
           range: entry.range,
           selectedText: entry.data.selectedText,
+          prefix: entry.data.prefix || '',
+          suffix: entry.data.suffix || '',
           text: entry.data.text,
           isNew: false,
         });
@@ -230,7 +269,15 @@ function initStickyDot() {
     return dot;
   }
 
-  function openNoteCard({ clientId, range, selectedText, text, isNew }) {
+  function openNoteCard({
+    clientId,
+    range,
+    selectedText,
+    prefix,
+    suffix,
+    text,
+    isNew,
+  }) {
     closeActiveNote();
     hideAddButton();
 
@@ -287,6 +334,8 @@ function initStickyDot() {
       clientId,
       range,
       selectedText,
+      prefix,
+      suffix,
       isNew,
       cardEl: card,
       textareaEl: textarea,
@@ -311,14 +360,17 @@ function initStickyDot() {
       status.textContent = '';
       saveBtn.disabled = true;
 
-      const existingEntry = notes.get(clientId);
+      const existingData = savedNotes.get(clientId);
       const noteData = {
         clientId,
-        url: window.location.href,
+        url: normalizeUrl(window.location.href),
+        pageTitle: document.title || existingData?.pageTitle || '',
         selectedText,
+        prefix: prefix ?? existingData?.prefix ?? '',
+        suffix: suffix ?? existingData?.suffix ?? '',
         text: noteText,
-        color: existingEntry?.data?.color || DEFAULT_COLOR,
-        createdAt: existingEntry?.data?.createdAt || new Date().toISOString(),
+        color: existingData?.color || DEFAULT_COLOR,
+        createdAt: existingData?.createdAt || new Date().toISOString(),
       };
 
       try {
@@ -331,6 +383,10 @@ function initStickyDot() {
           throw new Error(response?.error || 'Could not save note.');
         }
 
+        savedNotes.set(clientId, response.note);
+        unfoundClientIds.delete(clientId);
+
+        const existingEntry = renderedNotes.get(clientId);
         if (existingEntry) {
           existingEntry.data = response.note;
           positionDot(existingEntry);
@@ -341,7 +397,7 @@ function initStickyDot() {
             dotEl: null,
           };
           entry.dotEl = createDotElement(entry);
-          notes.set(clientId, entry);
+          renderedNotes.set(clientId, entry);
           positionDot(entry);
         }
 
@@ -357,8 +413,7 @@ function initStickyDot() {
     });
 
     deleteBtn.addEventListener('click', async () => {
-      const existingEntry = notes.get(clientId);
-      if (!existingEntry) {
+      if (!savedNotes.has(clientId)) {
         closeActiveNote();
         return;
       }
@@ -372,14 +427,130 @@ function initStickyDot() {
         if (!response || !response.ok) {
           throw new Error(response?.error || 'Could not delete note.');
         }
-        existingEntry.dotEl.remove();
-        notes.delete(clientId);
+        removeLocalNote(clientId);
         closeActiveNote();
       } catch (err) {
         status.textContent = err.message || 'Failed to delete note.';
         deleteBtn.disabled = false;
       }
     });
+  }
+
+  function removeLocalNote(clientId) {
+    savedNotes.delete(clientId);
+    unfoundClientIds.delete(clientId);
+    const entry = renderedNotes.get(clientId);
+    if (entry) {
+      entry.dotEl.remove();
+      renderedNotes.delete(clientId);
+    }
+  }
+
+  function isEntryStillAnchored(entry) {
+    if (!entry.range || !entry.range.startContainer.isConnected) {
+      return false;
+    }
+    return getAnchorRect(entry.range) !== null;
+  }
+
+  // Try to locate each saved note for the current page.
+  // Never delete a note if its text can't be found — mark it in unfoundClientIds.
+  function restoreNotes() {
+    if (!document.body) return;
+
+    for (const [clientId, note] of savedNotes.entries()) {
+      const existing = renderedNotes.get(clientId);
+      if (existing && isEntryStillAnchored(existing)) {
+        existing.data = note;
+        positionDot(existing);
+        unfoundClientIds.delete(clientId);
+        continue;
+      }
+
+      if (existing) {
+        existing.dotEl.remove();
+        renderedNotes.delete(clientId);
+      }
+
+      const range = findRangeForNote(note, document.body);
+      if (range) {
+        const entry = {
+          data: note,
+          range,
+          dotEl: null,
+        };
+        entry.dotEl = createDotElement(entry);
+        renderedNotes.set(clientId, entry);
+        unfoundClientIds.delete(clientId);
+        positionDot(entry);
+
+        // Keep an open note card attached to the refreshed DOM range.
+        if (activeNote && activeNote.clientId === clientId) {
+          activeNote.range = range;
+          positionActiveNote();
+        }
+      } else {
+        unfoundClientIds.add(clientId);
+      }
+    }
+  }
+
+  async function loadNotesForCurrentPage() {
+    const token = ++loadToken;
+    currentNormalizedUrl = normalizeUrl(window.location.href);
+
+    closeActiveNote();
+    hideAddButton();
+    clearRenderedDots();
+    savedNotes.clear();
+    unfoundClientIds.clear();
+
+    try {
+      const response = await sendToBackground({
+        type: 'GET_NOTES',
+        url: currentNormalizedUrl,
+      });
+
+      // Ignore stale responses if the SPA navigated again while loading.
+      if (token !== loadToken) return;
+      if (!response || !response.ok || !Array.isArray(response.notes)) return;
+
+      for (const note of response.notes) {
+        savedNotes.set(note.clientId, note);
+      }
+
+      restoreNotes();
+    } catch (err) {
+      console.error('[StickyDot] Failed to load notes:', err);
+    }
+  }
+
+  function hasDetachedRenderedNote() {
+    for (const entry of renderedNotes.values()) {
+      if (!isEntryStillAnchored(entry)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function scheduleRestore() {
+    if (observerTimer !== null) {
+      window.clearTimeout(observerTimer);
+    }
+    observerTimer = window.setTimeout(() => {
+      observerTimer = null;
+      restoreNotes();
+    }, OBSERVER_DEBOUNCE_MS);
+  }
+
+  function checkUrlChange() {
+    const nextUrl = normalizeUrl(window.location.href);
+    if (nextUrl !== currentNormalizedUrl) {
+      loadNotesForCurrentPage();
+      return true;
+    }
+    return false;
   }
 
   addBtn.addEventListener('click', (event) => {
@@ -390,6 +561,8 @@ function initStickyDot() {
       clientId: generateClientId(),
       range: pendingSelection.range.cloneRange(),
       selectedText: pendingSelection.selectedText,
+      prefix: pendingSelection.prefix,
+      suffix: pendingSelection.suffix,
       text: '',
       isNew: true,
     });
@@ -402,25 +575,33 @@ function initStickyDot() {
       return;
     }
 
-    const selectedText = selection.toString().trim();
-    if (!selectedText) {
+    const rawRange = selection.getRangeAt(0);
+    if (isNodeInExtension(rawRange.startContainer)) {
       hideAddButton();
       return;
     }
 
-    const range = selection.getRangeAt(0).cloneRange();
+    const range = rawRange.cloneRange();
     if (!getAnchorRect(range)) {
       hideAddButton();
       return;
     }
 
-    pendingSelection = { range, selectedText };
+    const { selectedText, prefix, suffix } = extractSelectionContext(
+      range,
+      document.body
+    );
+    if (!selectedText) {
+      hideAddButton();
+      return;
+    }
+
+    pendingSelection = { range, selectedText, prefix, suffix };
     positionAddButton();
   }
 
   document.addEventListener('mouseup', (event) => {
     if (isInsideExtensionUI(event)) return;
-    // Wait one tick so the browser updates the selection after clicking/dragging.
     window.setTimeout(checkSelection, 0);
   });
 
@@ -435,4 +616,73 @@ function initStickyDot() {
     passive: true,
   });
   window.addEventListener('resize', scheduleReposition, { passive: true });
+
+  // Catch browser back/forward and hash route changes in SPAs.
+  window.addEventListener('popstate', checkUrlChange);
+  window.addEventListener('hashchange', checkUrlChange);
+
+  // Content scripts run in an isolated world, so polling location.href catches
+  // history.pushState / replaceState calls made by the website's own JS.
+  window.setInterval(checkUrlChange, URL_CHECK_INTERVAL_MS);
+
+  // Watch for content that loads later (AJAX, React/Vue hydration, etc.)
+  // while ignoring any DOM changes made by our own Shadow DOM extension UI.
+  if (document.body) {
+    const observer = new MutationObserver((mutations) => {
+      let sawExternalChange = false;
+      for (const mutation of mutations) {
+        if (!isMutationFromExtension(mutation)) {
+          sawExternalChange = true;
+          break;
+        }
+      }
+      if (!sawExternalChange) return;
+
+      if (checkUrlChange()) return;
+
+      if (unfoundClientIds.size > 0 || hasDetachedRenderedNote()) {
+        scheduleRestore();
+      } else if (renderedNotes.size > 0) {
+        // Layout shifts from late-loaded images/ads can move anchored text.
+        scheduleReposition();
+      }
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }
+
+  // Allow the extension popup to query which notes couldn't be found on this page.
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (!message || !message.type) return false;
+
+    if (message.type === 'GET_TAB_STATUS') {
+      checkUrlChange();
+      sendResponse({
+        ok: true,
+        url: currentNormalizedUrl,
+        totalCount: savedNotes.size,
+        foundCount: renderedNotes.size,
+        unfoundClientIds: Array.from(unfoundClientIds),
+      });
+      return false;
+    }
+
+    if (message.type === 'NOTE_DELETED' && message.clientId) {
+      removeLocalNote(message.clientId);
+      if (activeNote && activeNote.clientId === message.clientId) {
+        closeActiveNote();
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    return false;
+  });
+
+  // Restore notes as soon as the page loads.
+  loadNotesForCurrentPage();
 }

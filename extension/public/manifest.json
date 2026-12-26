@@ -4,8 +4,13 @@
   "version": "0.1.0",
   "description": "Attach sticky notes with small coloured dots to selected text on any webpage.",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab"
   ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "StickyDot"
+  },
   "background": {
     "service_worker": "background.js"
   },
