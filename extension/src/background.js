@@ -95,8 +95,8 @@ async function handleMessage(message) {
       text: plainText,
       drawing,
       backgroundColor:
-        incoming.backgroundColor || existing?.backgroundColor || '#fef9c3',
-      color: incoming.color || existing?.color || '#eab308',
+        incoming.backgroundColor || existing?.backgroundColor || '#FFF3B8',
+      color: incoming.color || existing?.color || '#E0B020',
       position: incoming.position !== undefined ? incoming.position : existing?.position || null,
       size: incoming.size || existing?.size || null,
       createdAt: existing?.createdAt || incoming.createdAt || now,

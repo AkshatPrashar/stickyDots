@@ -2,6 +2,8 @@ import popupStyles from './popup.css?inline';
 import { normalizeUrl } from './url.js';
 import { extractPlainTextFromDoc } from './docUtils.js';
 import { hasDrawingStrokes } from './drawing.js';
+import { getNoteTheme } from './constants.js';
+import { createLucideIcon } from './icons.js';
 
 const styleEl = document.createElement('style');
 styleEl.textContent = popupStyles;
@@ -44,7 +46,7 @@ function showMessage(text) {
 
 function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
   summaryEl.textContent =
-    totalCount === 1 ? '1 note on this page' : `${totalCount} notes on this page`;
+    totalCount === 1 ? '1 note' : `${totalCount} notes`;
 
   contentEl.innerHTML = '';
 
@@ -54,7 +56,7 @@ function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
   }
 
   if (unfoundNotes.length === 0) {
-    showMessage('All notes for this page are visible as dots.');
+    showMessage('All notes for this page are shown as dots.');
     return;
   }
 
@@ -67,20 +69,29 @@ function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
   list.className = 'note-list';
 
   for (const note of unfoundNotes) {
+    const theme = getNoteTheme(note.backgroundColor || note.color);
     const item = document.createElement('div');
     item.className = 'note-item';
+    item.style.background = theme.bg;
 
     const top = document.createElement('div');
     top.className = 'note-item-top';
 
     const badge = document.createElement('span');
     badge.className = 'badge';
-    badge.textContent = 'Text not found';
+    const badgeDot = document.createElement('span');
+    badgeDot.className = 'badge-dot';
+    badgeDot.style.background = theme.dot;
+    const badgeText = document.createElement('span');
+    badgeText.textContent = 'Text not found';
+    badge.append(badgeDot, badgeText);
 
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'delete-btn';
-    deleteBtn.textContent = 'Delete';
+    deleteBtn.title = 'Delete note';
+    deleteBtn.setAttribute('aria-label', 'Delete note');
+    deleteBtn.appendChild(createLucideIcon('trash', 15));
     deleteBtn.addEventListener('click', async () => {
       deleteBtn.disabled = true;
       const result = await sendToBackground({
@@ -104,7 +115,7 @@ function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
       const newTotal = Math.max(0, totalCount - 1);
       totalCount = newTotal;
       summaryEl.textContent =
-        newTotal === 1 ? '1 note on this page' : `${newTotal} notes on this page`;
+        newTotal === 1 ? '1 note' : `${newTotal} notes`;
       if (remaining === 0) {
         renderUnfoundNotes(tabId, [], newTotal);
       } else {
@@ -112,8 +123,7 @@ function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
       }
     });
 
-    top.appendChild(badge);
-    top.appendChild(deleteBtn);
+    top.append(badge, deleteBtn);
 
     const quote = document.createElement('p');
     quote.className = 'note-quote';
@@ -125,12 +135,10 @@ function renderUnfoundNotes(tabId, unfoundNotes, totalCount) {
       note.plainText ||
       extractPlainTextFromDoc(note.content) ||
       note.text ||
-      (hasDrawingStrokes(note.drawing) ? '[Drawing note]' : '');
+      (hasDrawingStrokes(note.drawing) ? 'Drawing note' : '');
     text.textContent = preview;
 
-    item.appendChild(top);
-    item.appendChild(quote);
-    item.appendChild(text);
+    item.append(top, quote, text);
     list.appendChild(item);
   }
 
@@ -173,11 +181,8 @@ async function initPopup() {
         unfoundIds = new Set(tabStatus.unfoundClientIds);
       }
     } catch {
-      // Content script hasn't loaded yet on this tab (e.g. opened before install).
       summaryEl.textContent =
-        pageNotes.length === 1
-          ? '1 note on this page'
-          : `${pageNotes.length} notes on this page`;
+        pageNotes.length === 1 ? '1 note' : `${pageNotes.length} notes`;
       showMessage(
         pageNotes.length > 0
           ? 'Reload this page so StickyDot can restore your dots.'

@@ -3,6 +3,7 @@ import { normalizeUrl } from './url.js';
 import { extractSelectionContext, findRangeForNote } from './anchor.js';
 import { DEFAULT_NOTE_COLOR, DEFAULT_NOTE_SIZE, getNoteTheme } from './constants.js';
 import { createNoteCard } from './noteUI.js';
+import { createLucideIcon } from './icons.js';
 
 // Prevent double injection if the script runs more than once in a frame.
 if (!window.__stickydotLoaded) {
@@ -12,7 +13,7 @@ if (!window.__stickydotLoaded) {
 
 function initStickyDot() {
   const HOST_ID = 'stickydot-root';
-  const DOT_SIZE = 14;
+  const DOT_HIT_SIZE = 24;
   const VIEWPORT_PADDING = 8;
   const OBSERVER_DEBOUNCE_MS = 300;
   const URL_CHECK_INTERVAL_MS = 500;
@@ -27,7 +28,7 @@ function initStickyDot() {
   let currentNormalizedUrl = normalizeUrl(window.location.href);
   let loadToken = 0;
   let pendingSelection = null; // { range, selectedText, prefix, suffix }
-  let activeNote = null; // { clientId, range, selectedText, prefix, suffix, ui }
+  let activeNote = null; // { clientId, range, ui }
   let rafId = null;
   let observerTimer = null;
 
@@ -47,11 +48,15 @@ function initStickyDot() {
   layer.className = 'sd-layer';
   shadow.appendChild(layer);
 
-  // Small floating "Add note" button shown when the user selects text.
+  // Warm paper "Add note" button shown when the user selects text.
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
   addBtn.className = 'sd-add-btn';
-  addBtn.textContent = 'Add note';
+  addBtn.setAttribute('aria-label', 'Add note to selected text');
+  addBtn.appendChild(createLucideIcon('plus', 14));
+  const addLabel = document.createElement('span');
+  addLabel.textContent = 'Add note';
+  addBtn.appendChild(addLabel);
   addBtn.style.display = 'none';
   layer.appendChild(addBtn);
 
@@ -169,16 +174,16 @@ function initStickyDot() {
     const btnHeight = addBtn.offsetHeight || 26;
 
     const left = clamp(
-      rect.right + 6,
+      rect.right + 4,
       VIEWPORT_PADDING,
       window.innerWidth - btnWidth - VIEWPORT_PADDING
     );
-    const preferredTop = rect.top - btnHeight - 6;
+    const belowTop = rect.bottom + 8;
     const top =
-      preferredTop >= VIEWPORT_PADDING
-        ? preferredTop
+      belowTop + btnHeight <= window.innerHeight - VIEWPORT_PADDING
+        ? belowTop
         : clamp(
-            rect.bottom + 6,
+            rect.top - btnHeight - 8,
             VIEWPORT_PADDING,
             window.innerHeight - btnHeight - VIEWPORT_PADDING
           );
@@ -194,10 +199,10 @@ function initStickyDot() {
       return null;
     }
 
-    const left = clamp(rect.right + 4, 0, window.innerWidth - DOT_SIZE);
-    const top = rect.top + (rect.height - DOT_SIZE) / 2;
+    const left = clamp(rect.right - 6, 0, window.innerWidth - DOT_HIT_SIZE);
+    const top = clamp(rect.top - 10, 0, window.innerHeight - DOT_HIT_SIZE);
 
-    entry.dotEl.style.display = 'block';
+    entry.dotEl.style.display = 'flex';
     entry.dotEl.style.left = `${Math.round(left)}px`;
     entry.dotEl.style.top = `${Math.round(top)}px`;
     return { left, top };
@@ -241,12 +246,27 @@ function initStickyDot() {
     return getNoteTheme(noteData.backgroundColor || noteData.color || DEFAULT_NOTE_COLOR.bg).dot;
   }
 
+  function getDotCenter(range) {
+    const rect = getAnchorRect(range);
+    if (!rect) return null;
+    return {
+      x: rect.right - 6 + DOT_HIT_SIZE / 2,
+      y: rect.top - 10 + DOT_HIT_SIZE / 2,
+    };
+  }
+
   function createDotElement(entry) {
     const dot = document.createElement('button');
     dot.type = 'button';
     dot.className = 'sd-dot';
-    dot.style.background = getDotColor(entry.data);
+    dot.style.setProperty('--sd-dot-color', getDotColor(entry.data));
     dot.title = 'Open sticky note';
+    dot.setAttribute('aria-label', 'Open sticky note');
+
+    const visual = document.createElement('span');
+    visual.className = 'sd-dot-visual';
+    dot.appendChild(visual);
+
     dot.addEventListener('click', (event) => {
       event.stopPropagation();
       if (activeNote && activeNote.clientId === entry.data.clientId) {
@@ -268,14 +288,16 @@ function initStickyDot() {
 
     const clientId = note.clientId;
     const defaultPosition = computeDefaultNotePosition(range);
+    const dotOrigin = getDotCenter(range);
 
     const ui = createNoteCard({
       note,
       defaultPosition,
+      dotOrigin,
       onColorPreview(dotColor) {
         const entry = renderedNotes.get(clientId);
         if (entry) {
-          entry.dotEl.style.background = dotColor;
+          entry.dotEl.style.setProperty('--sd-dot-color', dotColor);
         }
       },
       async onSave(payload, { closeAfter }) {
@@ -313,7 +335,7 @@ function initStickyDot() {
         const existingEntry = renderedNotes.get(clientId);
         if (existingEntry) {
           existingEntry.data = response.note;
-          existingEntry.dotEl.style.background = getDotColor(response.note);
+          existingEntry.dotEl.style.setProperty('--sd-dot-color', getDotColor(response.note));
           positionDot(existingEntry);
         } else {
           const entry = {
@@ -388,7 +410,7 @@ function initStickyDot() {
       const existing = renderedNotes.get(clientId);
       if (existing && isEntryStillAnchored(existing)) {
         existing.data = note;
-        existing.dotEl.style.background = getDotColor(note);
+        existing.dotEl.style.setProperty('--sd-dot-color', getDotColor(note));
         positionDot(existing);
         unfoundClientIds.delete(clientId);
         continue;
